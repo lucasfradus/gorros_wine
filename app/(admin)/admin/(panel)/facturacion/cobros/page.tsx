@@ -133,10 +133,7 @@ export default async function CobrosPage({
 
   return (
     <div className={styles.anchoCompleto}>
-      <AutoRefresh activo={todas.some((f) => f.situacion.estado === "en_proceso")} />
-      <Link href="/admin/facturacion" className={styles.backLink}>
-        ← Facturación
-      </Link>
+      <AutoRefresh activo={todas.some((f) => f.situacion.estado === "en_proceso")} />
       <div className={styles.pageHead}>
         <div>
           <h1 className={styles.pageTitle}>Cobros de Mercado Pago</h1>
