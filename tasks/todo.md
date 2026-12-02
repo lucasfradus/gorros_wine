@@ -7,6 +7,19 @@
 > Antes de tocar código: leer `AGENTS.md` (este Next.js y este Drizzle no son
 > los del training data) y `tasks/lessons.md`.
 
+**Ordenar Facturación y exportar comprobantes a Excel** — plan para confirmar.
+Plan completo: [docs/planes/2026-11-17-exportar-comprobantes.md](../docs/planes/2026-11-17-exportar-comprobantes.md).
+
+Rama `feat/exportar-comprobantes`, worktree `../Gorros-factura-manual` (reusado), puerto `:3003`.
+
+- [x] **Tarea 0** — Menú: sección Cobros (Mercado Pago, Presupuestos y recibos) y Cuenta de MP en Configuración · navegador ✓ (escritorio y 375px)
+- [x] **Tarea 1** — Filtros compartidos entre la página y la exportación
+- [x] **Tarea 2** — Desglose neto / IVA / percepción (función pura + prueba offline) · `npm run prueba:facturacion` ✓
+- [x] **Tarea 3** — Route Handler que baja el `.xlsx` con `exceljs` · sin sesión redirige al login ✓; Excel generado y leído de vuelta ✓
+- [x] **Tarea 4** — Botón «Descargar Excel» y totales de Neto, IVA y Percepción · totales = SQL viejo en local (278.339,61 / 205.239,61 / 73.100) ✓
+- [ ] **Cierre** — tsc ✓, prueba ✓, build ✓ · navegador ✓ · falta: PR, deploy, y comparar en prod
+      el 01/11–15/11 contra la referencia (total neto fiscal 36.105.131,03)
+
 **Facturador con conceptos y forma de factura.**
 Plan completo: [docs/planes/2026-11-01-facturador.md](../docs/planes/2026-11-01-facturador.md).
 

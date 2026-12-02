@@ -38,6 +38,7 @@ import {
   type Renglon,
 } from "../lib/facturacion/calculo.ts";
 import { camposACompletar, datosDeReceptor } from "../lib/facturacion/cliente-receptor.ts";
+import { desglosar, resumir } from "../lib/facturacion/desglose.ts";
 import { datosDelPadron, limpiarCalle, provinciaPorId } from "../lib/facturante/padron.ts";
 
 let fallos = 0;
@@ -572,6 +573,48 @@ if (ver) {
   console.log("\n— Factura A —\n" + JSON.stringify([fa], null, 2));
   console.log("\n— NC A —\n" + JSON.stringify([nc], null, 2));
 }
+
+console.log("\nDesglose de un comprobante emitido (exportación)");
+const percep = (montoCentavos: number) => [
+  { tipo: "iva_rg5329" as const, alicuotaBp: 300, baseCentavos: 0, montoCentavos },
+];
+// Dos renglones de "Cuentas de una venta": netos $66.942,15 + $8.264,45.
+ok(
+  "A con percepción y dos renglones",
+  desglosar({ totalCentavos: 9_299_998, tributos: percep(200_000) }, [
+    { subtotalCentavos: 8_100_000 },
+    { subtotalCentavos: 999_998 },
+  ]),
+  { netoCentavos: 7_520_660, ivaCentavos: 1_579_338, percepcionCentavos: 200_000, totalCentavos: 9_299_998, descuadre: false },
+);
+const fB = desglosar({ totalCentavos: 1_210_000, tributos: null }, [{ subtotalCentavos: 1_210_000 }]);
+ok("B sin percepción", fB, {
+  netoCentavos: 1_000_000, ivaCentavos: 210_000, percepcionCentavos: 0, totalCentavos: 1_210_000, descuadre: false,
+});
+// Anterior a la 0010: $184.462,81 − $4.462,81 de percepción = $180.000 con IVA.
+ok(
+  "sin renglones: total menos percepción",
+  desglosar({ totalCentavos: 18_446_281, tributos: percep(446_281) }, []),
+  { netoCentavos: 14_876_033, ivaCentavos: 3_123_967, percepcionCentavos: 446_281, totalCentavos: 18_446_281, descuadre: false },
+);
+ok(
+  "renglones que no dan el total: se marca",
+  desglosar({ totalCentavos: 1_000_001, tributos: null }, [{ subtotalCentavos: 1_000_000 }]).descuadre,
+  true,
+);
+// Una anulada y su NC se cancelan; la rechazada no cuenta.
+const anulada = desglosar({ totalCentavos: 500_000, tributos: null }, []);
+const resumen = resumir([
+  { tipo: "factura", estado: "autorizado", ...fB },
+  { tipo: "factura", estado: "anulado", ...anulada },
+  { tipo: "nota_credito", estado: "autorizado", ...anulada },
+  { tipo: "factura", estado: "rechazado", ...fB },
+]);
+ok("facturado: autorizadas + anuladas", resumen.facturado.totalCentavos, 1_710_000);
+ok("NC autorizadas", resumen.notasCredito.totalCentavos, 500_000);
+ok("neto fiscal: la anulada y su NC dan cero", resumen.neto, {
+  netoCentavos: 1_000_000, ivaCentavos: 210_000, percepcionCentavos: 0, totalCentavos: 1_210_000,
+});
 
 console.log(fallos ? `\n${fallos} fallo(s)` : "\nTodo bien");
 process.exit(fallos ? 1 : 0);

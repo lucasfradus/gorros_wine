@@ -4,18 +4,10 @@ import { formatCuit } from "@/lib/facturacion/cuit";
 import { sePuedeMarcarNoEmitido } from "@/lib/facturacion/estado";
 import { AccionComprobante } from "./acciones-comprobante";
 import { EstadoComprobante } from "./en-curso";
+import { ESTADOS } from "./estados";
 import { anularFacturaAction, consultarEstadoAction, marcarNoEmitidoAction } from "./actions";
 import styles from "../../admin.module.css";
 import propios from "./facturacion.module.css";
-
-export const ESTADOS: Record<Comprobante["estado"], string> = {
-  pendiente: "Enviando…",
-  en_proceso: "Emitiendo…",
-  autorizado: "Autorizado",
-  rechazado: "Rechazado",
-  error: "No se emitió",
-  anulado: "Anulada",
-};
 
 /** "CUIT 20-…", "DNI …" o "Sin identificar". */
 export function documentoReceptor(c: Pick<Comprobante, "receptorDocTipo" | "receptorDocNumero">) {

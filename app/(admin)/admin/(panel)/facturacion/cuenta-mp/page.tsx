@@ -47,10 +47,7 @@ export default async function CuentaMpPage({
     : null;
 
   return (
-    <>
-      <Link href="/admin/facturacion" className={styles.backLink}>
-        ← Facturación
-      </Link>
+    <>
       <div className={styles.pageHead}>
         <div>
           <h1 className={styles.pageTitle}>Cuenta de Mercado Pago</h1>

@@ -31,10 +31,7 @@ export default async function DocumentosPage({
     .limit(TOPE);
 
   return (
-    <div className={styles.anchoCompleto}>
-      <Link href="/admin/facturacion" className={styles.backLink}>
-        ← Facturación
-      </Link>
+    <div className={styles.anchoCompleto}>
       <div className={styles.pageHead}>
         <div>
           <h1 className={styles.pageTitle}>Presupuestos y recibos</h1>

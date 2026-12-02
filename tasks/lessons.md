@@ -89,3 +89,19 @@ marca calada queda roto: ahí va opaco. Y con el fondo cambia el aire — calado
 conviene grande (no hay tile que dé presencia), sobre tile conviene chico.
 En `scripts/_isotipo.mjs` eso es el parámetro `fondo` de `icono()`.
 Al reemplazar un placeholder, revisar qué de lo suyo se está copiando sin mirar.
+
+## Los comandos para Lucas van sin `npm`, con `node` o `npm.cmd`
+
+**Regla**: un comando que Lucas tiene que correr en su terminal no arranca con
+`npm`/`npx`: se le pasa `node scripts/...` (parado en la carpeta del repo) o
+`npm.cmd`.
+
+**Por qué**: el 2026-12-02 se le pasó `npm --prefix ... run admin:crear` para
+crear un admin local y falló con "running scripts is disabled on this system":
+su PowerShell 5.1 tiene bloqueados los `.ps1`, y en Windows `npm` es
+`npm.ps1`. Los scripts del repo leen `.env.local` de la carpeta actual, así que
+`--prefix` tampoco alcanza.
+
+**Cómo aplicar**: dos bloques separados, `cd <worktree>` y después
+`node scripts\<script>.mjs <args>`. Si el script sólo existe como `npm run`,
+`npm.cmd run <script>`. No sugerir cambiar la ExecutionPolicy: es su máquina.

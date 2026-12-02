@@ -1,12 +1,15 @@
 import Link from "next/link";
-import { and, desc, eq, gte, ilike, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { comprobantes, comprobanteEstado } from "@/lib/db/schema";
 import { requireFacturacion } from "@/lib/auth";
-import { formatARS, hoyEnArgentina } from "@/lib/format";
+import { comprobantesConDesglose } from "@/lib/facturacion/consultas";
+import { resumir } from "@/lib/facturacion/desglose";
+import { formatARS } from "@/lib/format";
 import { AutoRefresh } from "./auto-refresh";
+import { ESTADOS } from "./estados";
+import { ORIGENES, TIPOS, leerFiltros, type ParamsFiltros } from "./filtros";
 import { ListaComprobantes } from "./lista-comprobantes";
-import { ESTADOS } from "./tabla-comprobantes";
 import styles from "../../admin.module.css";
 import propios from "./facturacion.module.css";
 
@@ -15,97 +18,35 @@ export const metadata = { title: "Facturación" };
 /** Tope de filas: con un período razonable no se llega, y si se llega, la
  *  página sigue respondiendo rápido. */
 const TOPE = 300;
-const DIA = 24 * 60 * 60 * 1000;
-// Con formato y además fecha real: "2026-13-45" daría Invalid Date y la
-// consulta reventaría.
-const esDia = (v?: string): v is string =>
-  !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
-/** Medianoche de Buenos Aires (UTC-3 todo el año). */
-const inicioDelDia = (dia: string) => new Date(`${dia}T00:00:00-03:00`);
-
-const TIPOS = { factura: "Facturas", nota_credito: "Notas de crédito" } as const;
-const ORIGENES = { manual: "Manuales", mp: "De Mercado Pago" } as const;
-const elegido = <T extends string>(opciones: Record<T, string>, v?: string) =>
-  v !== undefined && v in opciones ? (v as T) : undefined;
 
 /**
  * El inicio de Facturación: todo lo emitido, manual o de un cobro de MP. Es lo
- * que se mira todos los días; los cobros de MP por facturar están en
- * `/cobros`.
+ * que se mira todos los días. Los cobros de MP, los presupuestos y la cuenta de
+ * MP tienen su lugar en el menú.
  */
 export default async function FacturacionPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    desde?: string;
-    hasta?: string;
-    q?: string;
-    tipo?: string;
-    letra?: string;
-    estado?: string;
-    origen?: string;
-  }>;
+  searchParams: Promise<ParamsFiltros>;
 }) {
   await requireFacturacion();
-  const params = await searchParams;
+  const { desde, hasta, busqueda, tipo, letra, estado, origen, filtrando, where, query } =
+    leerFiltros(await searchParams);
 
-  const hoy = hoyEnArgentina();
-  const hasta = esDia(params.hasta) ? params.hasta : hoy;
-  const desde = esDia(params.desde)
-    ? params.desde
-    : new Date(inicioDelDia(hoy).getTime() - 30 * DIA + 3 * 60 * 60 * 1000)
-        .toISOString()
-        .slice(0, 10);
-  const busqueda = params.q?.trim() ?? "";
-  const tipo = elegido(TIPOS, params.tipo);
-  const origen = elegido(ORIGENES, params.origen);
-  const letra = params.letra === "A" || params.letra === "B" ? params.letra : undefined;
-  const estado = comprobanteEstado.enumValues.find((e) => e === params.estado);
-
-  // % y _ son comodines de LIKE: tipeados, se buscan tal cual.
-  const patron = `%${busqueda.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-  // El documento se guarda en dígitos: "20-1234" busca "201234".
-  const digitos = busqueda.replace(/\D/g, "");
-  const filtro = and(
-    // Por la fecha fiscal, la impresa: una factura fechada ayer es de ayer
-    // aunque se haya cargado hoy.
-    gte(comprobantes.fecha, desde),
-    lte(comprobantes.fecha, hasta),
-    busqueda
-      ? or(
-          ilike(comprobantes.receptorNombre, patron),
-          ilike(comprobantes.numeroCompleto, patron),
-          digitos.length >= 3 ? ilike(comprobantes.receptorDocNumero, `%${digitos}%`) : undefined,
-        )
-      : undefined,
-    tipo ? eq(comprobantes.tipo, tipo) : undefined,
-    letra ? eq(comprobantes.letra, letra) : undefined,
-    estado ? eq(comprobantes.estado, estado) : undefined,
-    origen === "manual" ? isNull(comprobantes.movimientoId) : undefined,
-    origen === "mp" ? isNotNull(comprobantes.movimientoId) : undefined,
-  );
-
-  // Los totales van en SQL sobre todo el período, no sobre las filas que se
-  // muestran: pasado el TOPE darían de menos. Una factura anulada se emitió
-  // igual: cuenta en lo facturado, y su NC la descuenta.
-  const [filas, [totales]] = await Promise.all([
+  // Los totales salen del período entero, no de las filas que se muestran:
+  // pasado el TOPE darían de menos. Y con el mismo desglose que el Excel, así
+  // la pantalla y el archivo dicen lo mismo.
+  const [filas, periodo] = await Promise.all([
     db
       .select()
       .from(comprobantes)
-      .where(filtro)
+      .where(where)
       .orderBy(desc(comprobantes.fecha), desc(comprobantes.createdAt))
       .limit(TOPE),
-    db
-      .select({
-        facturado: sql<number>`coalesce(sum(${comprobantes.totalCentavos}) filter (where ${comprobantes.tipo} = 'factura' and ${comprobantes.estado} in ('autorizado', 'anulado')), 0)`.mapWith(Number),
-        acreditado: sql<number>`coalesce(sum(${comprobantes.totalCentavos}) filter (where ${comprobantes.tipo} = 'nota_credito' and ${comprobantes.estado} = 'autorizado'), 0)`.mapWith(Number),
-        conProblema: sql<number>`count(*) filter (where ${comprobantes.estado} = 'error')`.mapWith(Number),
-      })
-      .from(comprobantes)
-      .where(filtro),
+    comprobantesConDesglose(where),
   ]);
-  const { facturado, acreditado, conProblema } = totales;
-  const filtrando = !!(busqueda || tipo || letra || estado || origen);
+  const { facturado, notasCredito, neto } = resumir(periodo);
+  const conProblema = periodo.filter((c) => c.estado === "error").length;
 
   return (
     <div className={styles.anchoCompleto}>
@@ -122,15 +63,14 @@ export default async function FacturacionPage({
           >
             Nueva factura
           </Link>
-          <Link href="/admin/facturacion/documentos" className={`${styles.btn} ${styles.btnSmall}`}>
-            Presupuestos y recibos
-          </Link>
-          <Link href="/admin/facturacion/cobros" className={`${styles.btn} ${styles.btnSmall}`}>
-            Cobros de MP
-          </Link>
-          <Link href="/admin/facturacion/cuenta-mp" className={`${styles.btn} ${styles.btnSmall}`}>
-            Cuenta de MP
-          </Link>
+          {/* Un <a> y no un Link: es una descarga, no una navegación. */}
+          <a
+            href={`/admin/facturacion/exportar?${query}`}
+            download
+            className={`${styles.btn} ${styles.btnSmall}`}
+          >
+            Descargar Excel
+          </a>
         </div>
       </div>
 
@@ -209,13 +149,22 @@ export default async function FacturacionPage({
 
       <p className={propios.totales}>
         <span>
-          Facturado <strong>{formatARS(facturado)}</strong>
+          Facturado <strong>{formatARS(facturado.totalCentavos)}</strong>
         </span>
         <span>
-          Notas de crédito <strong>{formatARS(-acreditado)}</strong>
+          Notas de crédito <strong>{formatARS(-notasCredito.totalCentavos)}</strong>
         </span>
         <span>
-          Neto <strong>{formatARS(facturado - acreditado)}</strong>
+          Total neto <strong>{formatARS(neto.totalCentavos)}</strong>
+        </span>
+        <span>
+          Importe neto <strong>{formatARS(neto.netoCentavos)}</strong>
+        </span>
+        <span>
+          IVA <strong>{formatARS(neto.ivaCentavos)}</strong>
+        </span>
+        <span>
+          Percepción <strong>{formatARS(neto.percepcionCentavos)}</strong>
         </span>
         {conProblema > 0 && estado !== "error" ? (
           <Link

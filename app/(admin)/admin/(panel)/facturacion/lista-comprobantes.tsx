@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { Comprobante } from "@/lib/db/schema";
 import { formatARS, formatFecha } from "@/lib/format";
 import { EstadoComprobante } from "./en-curso";
-import { ESTADOS, documentoReceptor } from "./tabla-comprobantes";
+import { ESTADOS } from "./estados";
+import { documentoReceptor } from "./tabla-comprobantes";
 import styles from "../../admin.module.css";
 import propios from "./facturacion.module.css";
 

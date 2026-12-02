@@ -245,8 +245,19 @@ asociada a la factura. Cuando la NC queda autorizada, la factura pasa a
 | `/admin/facturacion/manual/[id]` | Detalle de una factura manual y sus NC (donde se anula) |
 | `/admin/facturacion/cobros` | Los cobros de MP, para facturarlos uno por uno |
 | `/admin/facturacion/[id]` | Detalle de un cobro de MP y sus comprobantes |
+| `/admin/facturacion/exportar` | Baja en `.xlsx` lo mismo que muestra el inicio (mismos parámetros de URL), con neto, IVA y percepción |
 
 `/admin/facturacion/comprobantes` redirige al inicio (era la lista antes).
+
+En el menú lateral, Facturación es sólo el inicio y la factura manual. Los
+cobros de MP y los presupuestos y recibos van en la sección **Cobros**, y la
+cuenta de MP en **Configuración**, aunque sus URLs sigan colgando de
+`/admin/facturacion` (`nav-links.tsx` marca el ítem por el prefijo más largo).
+
+**Neto e IVA no se guardan**: se derivan de los renglones con la regla de
+`calcular()` (`lib/facturacion/desglose.ts`). La pantalla y el Excel usan la
+misma consulta (`comprobantesConDesglose`) y los mismos filtros
+(`facturacion/filtros.ts`), así que dicen lo mismo.
 
 ### El cliente de la factura
 

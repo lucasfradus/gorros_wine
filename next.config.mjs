@@ -2,7 +2,9 @@
 const nextConfig = {
   // `pg` usa binarios y `require` dinámico: se deja fuera del bundle para que
   // Next lo cargue como módulo de Node en tiempo de ejecución.
-  serverExternalPackages: ["pg"],
+  // `exceljs` arrastra dependencias de Node (streams, zip) que no tienen por qué
+  // pasar por el bundler: sólo lo usa la exportación de comprobantes.
+  serverExternalPackages: ["pg", "exceljs"],
 
   // El indicador de desarrollo vive abajo a la izquierda, justo encima del
   // selector de modo del panel. Sólo se ve en `npm run dev`, pero tapaba un
