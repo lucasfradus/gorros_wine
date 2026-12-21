@@ -6,6 +6,7 @@ import { comprobantes, movimientosMp } from "@/lib/db/schema";
 import { requireFacturacion } from "@/lib/auth";
 import { formatARS, formatDateTime, hoyEnArgentina } from "@/lib/format";
 import { descripcionDelCobro } from "@/lib/facturacion/emitir";
+import { pagadorEsMercadoLibre } from "@/lib/mercadopago/pagos-map";
 import { configFacturante, facturacionConfigurada } from "@/lib/facturante/config";
 import {
   sePuedeFacturar,
@@ -23,13 +24,18 @@ import propios from "../facturacion.module.css";
 
 export const metadata = { title: "Facturar cobro" };
 
-/** Lo que MP sabe del pagador, como punto de partida del receptor. */
+/**
+ * Lo que MP sabe del pagador, como punto de partida del receptor. Si el
+ * pagador es Mercado Libre (cobros con posnet), no se sabe nada: arranca como
+ * consumidor final sin identificar, y desde ahí se puede cargar un CUIT.
+ */
 function inicialesDe(m: {
   titular: string | null;
   email: string | null;
   docTipo: string | null;
   docNumero: string | null;
 }): DatosIniciales {
+  if (pagadorEsMercadoLibre(m)) return { nombre: "", email: "", docTipo: "ninguno", docNumero: "" };
   const digitos = (m.docNumero ?? "").replace(/\D/g, "");
   const tipo = m.docTipo?.toUpperCase();
   const doc: Pick<DatosIniciales, "docTipo" | "docNumero"> =
@@ -105,7 +111,8 @@ export default async function CobroPage({ params }: { params: Promise<{ id: stri
         <div>
           <h1 className={styles.pageTitle}>Cobro de {formatARS(mov.montoCentavos)}</h1>
           <p className={styles.pageSub}>
-            {mov.titular ?? "Sin titular"} · {formatDateTime(mov.fechaAprobacion)}
+            {pagadorEsMercadoLibre(mov) ? "Sin cliente (posnet)" : (mov.titular ?? "Sin titular")} ·{" "}
+            {formatDateTime(mov.fechaAprobacion)}
           </p>
         </div>
       </div>
