@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { comprobantes, cuentasMp, movimientosMp } from "@/lib/db/schema";
 import { requireFacturacion } from "@/lib/auth";
 import { formatARS, formatDateTime, hoyEnArgentina } from "@/lib/format";
+import { pagadorEsMercadoLibre } from "@/lib/mercadopago/pagos-map";
 import {
   sePuedeFacturar,
   situacionDe,
@@ -133,7 +134,7 @@ export default async function CobrosPage({
 
   return (
     <div className={styles.anchoCompleto}>
-      <AutoRefresh activo={todas.some((f) => f.situacion.estado === "en_proceso")} />
+      <AutoRefresh activo={todas.some((f) => f.situacion.estado === "en_proceso")} />
       <div className={styles.pageHead}>
         <div>
           <h1 className={styles.pageTitle}>Cobros de Mercado Pago</h1>
@@ -245,7 +246,9 @@ export default async function CobrosPage({
                       <tr key={m.id}>
                         <td>{formatDateTime(m.fechaAprobacion)}</td>
                         <td data-label="Quién pagó">
-                          <span className={styles.cellName}>{m.titular ?? "—"}</span>
+                          <span className={styles.cellName}>
+                            {pagadorEsMercadoLibre(m) ? "Sin cliente (posnet)" : (m.titular ?? "—")}
+                          </span>
                           <span className={styles.cellDim}>
                             {m.email ?? m.descripcion ?? `Operación ${m.mpPagoId}`}
                           </span>

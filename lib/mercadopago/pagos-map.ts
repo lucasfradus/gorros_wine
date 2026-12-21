@@ -81,6 +81,25 @@ export function esCobroDe(raw: PagoMp, mpUserId: string): boolean {
   return destinatario != null && String(destinatario) === mpUserId;
 }
 
+/** CUIT de MercadoLibre S.R.L., la empresa detrás de Mercado Pago. */
+const CUIT_MERCADOLIBRE = "30703088534";
+
+/**
+ * Si el "pagador" que informa MP es Mercado Libre y no el cliente. Pasa con los
+ * cobros con posnet (Point): la tarjeta no dice quién es la persona y MP pone
+ * sus propios datos. Precargar eso le hace la factura a Mercado Libre y, con
+ * "Guardar como cliente", lo deja cargado como cliente.
+ *
+ * Se mira el CUIT y también el nombre, porque no siempre vienen los dos.
+ */
+export function pagadorEsMercadoLibre(p: {
+  titular: string | null;
+  docNumero: string | null;
+}): boolean {
+  if ((p.docNumero ?? "").replace(/\D/g, "") === CUIT_MERCADOLIBRE) return true;
+  return /^mercado\s*(libre|pago)\b/i.test((p.titular ?? "").trim());
+}
+
 /**
  * Convierte un pago de MP en los datos de la fila. Devuelve `null` si le falta
  * el id —sin él no hay clave de upsert— o la fecha de aprobación, que es la que
