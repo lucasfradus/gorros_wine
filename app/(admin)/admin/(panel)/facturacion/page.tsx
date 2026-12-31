@@ -8,7 +8,7 @@ import { resumir } from "@/lib/facturacion/desglose";
 import { formatARS } from "@/lib/format";
 import { AutoRefresh } from "./auto-refresh";
 import { ESTADOS } from "./estados";
-import { ORIGENES, TIPOS, leerFiltros, type ParamsFiltros } from "./filtros";
+import { ORIGENES, PERCEPCIONES, TIPOS, leerFiltros, type ParamsFiltros } from "./filtros";
 import { ListaComprobantes } from "./lista-comprobantes";
 import styles from "../../admin.module.css";
 import propios from "./facturacion.module.css";
@@ -30,8 +30,19 @@ export default async function FacturacionPage({
   searchParams: Promise<ParamsFiltros>;
 }) {
   await requireFacturacion();
-  const { desde, hasta, busqueda, tipo, letra, estado, origen, filtrando, where, query } =
-    leerFiltros(await searchParams);
+  const {
+    desde,
+    hasta,
+    busqueda,
+    tipo,
+    letra,
+    estado,
+    origen,
+    percepcion,
+    filtrando,
+    where,
+    query,
+  } = leerFiltros(await searchParams);
 
   // Los totales salen del período entero, no de las filas que se muestran:
   // pasado el TOPE darían de menos. Y con el mismo desglose que el Excel, así
@@ -130,6 +141,17 @@ export default async function FacturacionPage({
             {(Object.keys(ORIGENES) as (keyof typeof ORIGENES)[]).map((o) => (
               <option key={o} value={o}>
                 {ORIGENES[o]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={propios.syncCampo}>
+          <span className={styles.label}>Percepción</span>
+          <select name="percepcion" defaultValue={percepcion ?? ""} className={styles.select}>
+            <option value="">Todas</option>
+            {(Object.keys(PERCEPCIONES) as (keyof typeof PERCEPCIONES)[]).map((p) => (
+              <option key={p} value={p}>
+                {PERCEPCIONES[p]}
               </option>
             ))}
           </select>

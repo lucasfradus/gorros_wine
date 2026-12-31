@@ -3,7 +3,7 @@ import { comprobantesConDesglose } from "@/lib/facturacion/consultas";
 import { cuentaComoFacturado, cuentaComoNotaCredito } from "@/lib/facturacion/desglose";
 import { armarExcel } from "@/lib/facturacion/excel";
 import { ESTADOS } from "../estados";
-import { ORIGENES, TIPOS, leerFiltros, type ParamsFiltros } from "../filtros";
+import { ORIGENES, PERCEPCIONES, TIPOS, leerFiltros, type ParamsFiltros } from "../filtros";
 
 // exceljs usa streams y Buffer de Node.
 export const runtime = "nodejs";
@@ -24,6 +24,7 @@ export async function GET(request: Request) {
     f.letra && `letra ${f.letra}`,
     f.estado && ESTADOS[f.estado],
     f.origen && ORIGENES[f.origen],
+    f.percepcion && PERCEPCIONES[f.percepcion],
   ]
     .filter(Boolean)
     .join(" · ");

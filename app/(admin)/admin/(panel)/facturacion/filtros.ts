@@ -19,11 +19,12 @@ const inicioDelDia = (dia: string) => new Date(`${dia}T00:00:00-03:00`);
 
 export const TIPOS = { factura: "Facturas", nota_credito: "Notas de crédito" } as const;
 export const ORIGENES = { manual: "Manuales", mp: "De Mercado Pago" } as const;
+export const PERCEPCIONES = { con: "Con percepción", sin: "Sin percepción" } as const;
 const elegido = <T extends string>(opciones: Record<T, string>, v?: string) =>
   v !== undefined && v in opciones ? (v as T) : undefined;
 
 export type ParamsFiltros = Partial<
-  Record<"desde" | "hasta" | "q" | "tipo" | "letra" | "estado" | "origen", string>
+  Record<"desde" | "hasta" | "q" | "tipo" | "letra" | "estado" | "origen" | "percepcion", string>
 >;
 
 export function leerFiltros(params: ParamsFiltros) {
@@ -37,6 +38,7 @@ export function leerFiltros(params: ParamsFiltros) {
   const busqueda = params.q?.trim() ?? "";
   const tipo = elegido(TIPOS, params.tipo);
   const origen = elegido(ORIGENES, params.origen);
+  const percepcion = elegido(PERCEPCIONES, params.percepcion);
   const letra = params.letra === "A" || params.letra === "B" ? params.letra : undefined;
   const estado = comprobanteEstado.enumValues.find((e) => e === params.estado);
 
@@ -61,6 +63,10 @@ export function leerFiltros(params: ParamsFiltros) {
     estado ? eq(comprobantes.estado, estado) : undefined,
     origen === "manual" ? isNull(comprobantes.movimientoId) : undefined,
     origen === "mp" ? isNotNull(comprobantes.movimientoId) : undefined,
+    // Alcanza con el null: al emitir, sin percepciones no se guarda una lista
+    // vacía. La nota de crédito copia las de su factura y también entra.
+    percepcion === "con" ? isNotNull(comprobantes.tributos) : undefined,
+    percepcion === "sin" ? isNull(comprobantes.tributos) : undefined,
   );
 
   // Lo elegido, de vuelta como query string: el link de la exportación lleva
@@ -71,6 +77,7 @@ export function leerFiltros(params: ParamsFiltros) {
   if (letra) query.set("letra", letra);
   if (estado) query.set("estado", estado);
   if (origen) query.set("origen", origen);
+  if (percepcion) query.set("percepcion", percepcion);
 
   return {
     desde,
@@ -80,7 +87,8 @@ export function leerFiltros(params: ParamsFiltros) {
     letra,
     estado,
     origen,
-    filtrando: !!(busqueda || tipo || letra || estado || origen),
+    percepcion,
+    filtrando: !!(busqueda || tipo || letra || estado || origen || percepcion),
     where,
     query,
   };
